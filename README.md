@@ -12,6 +12,7 @@ macOS menu bar app that shows your Claude Code API usage in real time.
 
 - **Session (5h)** — current 5-hour window utilization %
 - **Weekly (7d)** — rolling 7-day utilization %
+- **Fable weekly limit** — separate per-model weekly utilization % for Fable (shown as `F:` in the menu bar; appears on plans that have it, e.g. Max)
 - **Extra usage cost** — optional display of overage spend in your currency (EUR, USD, etc.)
 - **Multi-profile support** — automatically finds the Chrome profile that's logged into claude.ai, so it works on shared Macs and with multiple Chrome profiles
 - Countdown to next reset
@@ -68,7 +69,7 @@ ctracker is a lightweight, read-only monitor. Here's the full data flow:
 
 2. **API calls** — The app makes two `GET` requests: `/usage` (session & weekly utilization) and `/overage_spend_limit` (extra usage cost). These are the same endpoints your browser hits on claude.ai Settings. It uses `curl_cffi` to match Chrome's TLS fingerprint, which is required to pass Cloudflare's bot detection. If the billing endpoint fails, usage data still works normally.
 
-3. **Display** — The JSON response contains `five_hour.utilization` and `seven_day.utilization` (floats 0–1) plus `resets_at` timestamps. The app formats these as percentages and countdowns, then renders them in the macOS menu bar via `rumps`.
+3. **Display** — The JSON response contains `five_hour.utilization` and `seven_day.utilization` plus `resets_at` timestamps, and a `limits` array with per-model weekly limits (e.g. a `weekly_scoped` entry for Fable on Max plans). The app formats these as percentages and countdowns, then renders them in the macOS menu bar via `rumps`. If your plan has no per-model Fable limit, that row shows "brak limitu" and the `F:` segment is hidden.
 
 4. **Repeat** — A background timer fires every 120 seconds. On failure, the app retries up to 3 times with exponential backoff (2s, 4s) before showing an error icon.
 

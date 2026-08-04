@@ -47,6 +47,19 @@ def format_cost(amount, currency="USD"):
     return f"{symbol}{amount:.2f}"
 
 
+def scoped_weekly_limit(data, model_name="Fable"):
+    """Extract the per-model weekly limit (e.g. Fable on Max plans) from the
+    `limits` array. Returns dict with percent/resets_at or None if absent."""
+    for lim in data.get("limits") or []:
+        if lim.get("kind") != "weekly_scoped":
+            continue
+        scope = lim.get("scope") or {}
+        model = (scope.get("model") or {}).get("display_name")
+        if model == model_name:
+            return {"percent": lim.get("percent"), "resets_at": lim.get("resets_at") or ""}
+    return None
+
+
 def _load_pref_show_cost():
     try:
         with open(PREFS_PATH, "r") as f:
@@ -70,6 +83,7 @@ class CTrackerApp(rumps.App):
 
         self.session_item = rumps.MenuItem("Sesja: ładowanie…")
         self.week_item = rumps.MenuItem("Tydzień: ładowanie…")
+        self.fable_item = rumps.MenuItem("Fable: —")
         self.cost_item = rumps.MenuItem("Extra usage: —")
         self.show_cost_item = rumps.MenuItem(
             "Pokaż extra usage",
@@ -85,6 +99,7 @@ class CTrackerApp(rumps.App):
         self.menu = [
             self.session_item,
             self.week_item,
+            self.fable_item,
             None,
             self.cost_item,
             self.show_cost_item,
@@ -130,12 +145,22 @@ class CTrackerApp(rumps.App):
             s_resets = format_resets_in(session.get("resets_at", ""))
             w_resets = format_resets_in(week.get("resets_at", ""))
 
+            # Per-model weekly limit (Fable — plany Max)
+            fable = scoped_weekly_limit(data, "Fable")
+
             # Base title (without cost)
             self._base_title = f"S:{s_pct} W:{w_pct}"
+            if fable:
+                self._base_title += f" F:{pct(fable['percent'])}"
 
             # Dropdown details
             self.session_item.title = f"Sesja (5h):  {s_pct} — reset za {s_resets}"
             self.week_item.title = f"Tydzień:     {w_pct} — reset za {w_resets}"
+            if fable:
+                f_resets = format_resets_in(fable["resets_at"])
+                self.fable_item.title = f"Fable (tydz.): {pct(fable['percent'])} — reset za {f_resets}"
+            else:
+                self.fable_item.title = "Fable (tydz.): brak limitu"
 
             self._last_error = None
 
